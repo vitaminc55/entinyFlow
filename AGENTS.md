@@ -2,6 +2,8 @@
 
 entinyGram is an independent power-user fork of inugram (`teidesu/inugram`), built as a git patch stack over stock Telegram Android.
 
+> **entinyFlow fork overrides.** this repo is `vitaminc55/entinyFlow`, a fork of `entinyGram/android` (`origin`). work happens on the `entinyflow` branch tracking `mine/main` (`git@github_vitaminc55:vitaminc55/entinyFlow.git`). wherever this guide says `entinyGram/android`, use `vitaminc55/entinyFlow` for `gh` commands, remotes and links. app package is `com.entinyflow.app`. the full development pipeline is in `docs/FORK_WORKFLOW.md`.
+
 ## sources of truth
 
 | what | where |
