@@ -563,6 +563,10 @@ jobs:
           RELEASE_COVER_URL:     ${{ inputs.release_cover_url }}
           GH_TOKEN:              ${{ github.token }}
         run: |
+          if [ -z "$TELEGRAM_API_ID" ] || [ -z "$TELEGRAM_API_HASH" ] || [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "::notice::Telegram secrets not configured, skipping channel upload"
+            exit 0
+          fi
           # Tags for the compare link. The release step is skipped for pre-releases,
           # so use the commit SHA as the diff endpoint (the tag never exists on GitHub).
           if [ -z "${RELEASE_TAG:-}" ]; then
