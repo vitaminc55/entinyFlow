@@ -41,7 +41,7 @@ concurrency:
 permissions: {}
 
 env:
-  ARTIFACT_NAME: entinygram-${{ github.sha }}
+  ARTIFACT_NAME: entinyflow-${{ github.sha }}
 
 # ─────────────────────────────────────────────────────────────────────────────
 jobs:
