@@ -985,6 +985,9 @@ object DrawerHelper {
                 DialogsMenuConfig.Item.FEED -> io.add(R.drawable.msg_channel, getString(R.string.NewsTitle)) {
                     instance.presentFragment(NewsActivity().apply { inu_standalone = true })
                 }
+                DialogsMenuConfig.Item.VIDEO_FEED -> io.add(R.drawable.msg_video, getString(R.string.InuVideoFeed)) {
+                    instance.presentFragment(desu.inugram.ui.videofeed.VideoFeedActivity())
+                }
                 DialogsMenuConfig.Item.GHOST_MODE -> {
                     val isGhostOn = GhostHelper.isGhostActive()
                     io.add(if (isGhostOn) R.drawable.inu_ghost_filled else R.drawable.inu_ghost, getString(R.string.InuGhostMode)) {
