@@ -10,7 +10,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-const APP: &str = "ua.entaytion.entinygram";
+const APP: &str = "com.entinyflow.app";
 const OVERRIDE_DIR: &str = "theme-override";
 const RELOAD: &str = "desu.inugram.RELOAD_THEME";
 const THEMES: &[(&str, &str)] = &[

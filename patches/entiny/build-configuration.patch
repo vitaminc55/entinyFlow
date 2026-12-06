@@ -399,7 +399,7 @@ index d88f58aa8d..5f3b9fa00f 100644
      buildToolsVersion '36.0.0'
 +    ndkVersion "27.2.12479018"
  
-     defaultConfig.applicationId = "ua.entaytion.entinygram"
+     defaultConfig.applicationId = "com.entinyflow.app"
  
 +    sourceSets.main.jniLibs.srcDirs = ['../TMessagesProj/jni/']
  
