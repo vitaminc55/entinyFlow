@@ -25,3 +25,4 @@ worktree/
 /extera-plugins/
 /docs/skills/extera/*.keystore
 *.keystore.b64
+*.keystore
