@@ -23,4 +23,5 @@ worktree/
 /src/native/vendor/
 # private extera overlay
 /extera-plugins/
-/docs/skills/extera/
+/docs/skills/extera/*.keystore
+*.keystore.b64
