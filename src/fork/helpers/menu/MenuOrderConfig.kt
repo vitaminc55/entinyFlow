@@ -380,6 +380,7 @@ class DialogsMenuConfig(key: String) : MenuOrderConfig<DialogsMenuConfig.Item>(k
         BOOKMARKS("bookmarks", R.string.InuBookmarks, R.drawable.msg_fave),
         CLEAR_CACHE("clear_cache", R.string.InuClearCache, R.drawable.entiny_trash),
         FEED("feed", R.string.NewsTitle, R.drawable.msg_channel),
+        VIDEO_FEED("video_feed", R.string.InuVideoFeed, R.drawable.msg_video),
         MY_PROFILE("my_profile", R.string.MyProfile, R.drawable.left_status_profile),
         CONTACTS("contacts", R.string.Contacts, R.drawable.msg_contacts),
         ARCHIVE("archive", R.string.ArchivedChats, R.drawable.msg_archive),
