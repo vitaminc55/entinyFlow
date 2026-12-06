@@ -35,8 +35,8 @@ object UpdateHelper {
     private const val RESOLVE_BACKOFF_MS = 30L * 60 * 1000
 
     private val apkNames = mapOf(
-        false to Regex("^entinygram(?:-beta)?-(arm64|armeabi-v7a)-(.+)-(\\d+)\\.apk$"),
-        true to Regex("^entinygram(?:-beta)?-plugins-(arm64|armeabi-v7a)-(.+)-(\\d+)\\.apk$"),
+        false to Regex("^entiny(?:gram|flow)(?:-beta)?-(arm64|armeabi-v7a)-(.+)-(\\d+)\\.apk$"),
+        true to Regex("^entiny(?:gram|flow)(?:-beta)?-plugins-(arm64|armeabi-v7a)-(.+)-(\\d+)\\.apk$"),
     )
 
     @Volatile
@@ -101,7 +101,7 @@ object UpdateHelper {
     @Volatile private var lastProgress: Float = 0f
 
     private const val SNOOZE_MS = 24L * 60 * 60 * 1000
-    private val LABEL_RE = Regex("""entinyGram\s+\S+\s+·\s+(beta|release)\s+(\d+)""", RegexOption.IGNORE_CASE)
+    private val LABEL_RE = Regex("""entiny(?:Gram|Flow)\s+\S+\s+·\s+(beta|release)\s+(\d+)""", RegexOption.IGNORE_CASE)
 
     val pendingLabel: String?
         get() = InuConfig.UPDATE_PENDING_LABEL.value.takeIf { it.isNotEmpty() }

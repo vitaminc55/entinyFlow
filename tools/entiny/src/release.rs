@@ -185,7 +185,7 @@ pub fn version(root: &Path) -> Result<bool> {
     let code = date.parse::<u64>()? * 100 + counter * 10;
     let infix = if track == "beta" { "-beta" } else { "" };
     let apk =
-        |abi: &str, plugins: &str| format!("entinygram{infix}{plugins}-{abi}-{base}-{code}.apk");
+        |abi: &str, plugins: &str| format!("entinyflow{infix}{plugins}-{abi}-{base}-{code}.apk");
     let fields = [
         ("app-ver-name", base.clone()),
         ("app-ver-code", app_code),
