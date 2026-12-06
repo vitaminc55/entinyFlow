@@ -6,7 +6,7 @@
 
 基于官方 Telegram 与 Inugram 的独立补丁集，为重度用户而生的 Android 客户端。
 
-[下载](https://github.com/vitaminc55/entinyFlow/releases) · [官网](https://entaytion.is-a.dev/entinygram) · [频道](https://t.me/entinyGram) · [捐赠](https://entaytion.is-a.dev/donate)
+[下载](https://github.com/vitaminc55/entinyFlow/releases)
 
 ## 为什么选择 entinyFlow
 
