@@ -293,6 +293,7 @@ class VideoFeedCell(
                     forwardDrawable.setOneShootAnimation(true)
                     forwardDrawable.setLeftSide(!forward)
                     forwardDrawable.addTime(10_000L)
+                    speedHost.invalidate()
                     p.seekTo(target)
                     updateSeekUi()
                     return true
@@ -367,8 +368,8 @@ class VideoFeedCell(
         aspectContainer.scaleY = zoomScale
         aspectContainer.pivotX = aspectContainer.width / 2f
         aspectContainer.pivotY = aspectContainer.height / 2f
-        val maxX = aspectContainer.width * (zoomScale - 1f) / 2f
-        val maxY = aspectContainer.height * (zoomScale - 1f) / 2f
+        val maxX = (aspectContainer.width * (zoomScale - 1f) / 2f).coerceAtLeast(0f)
+        val maxY = (aspectContainer.height * (zoomScale - 1f) / 2f).coerceAtLeast(0f)
         aspectContainer.translationX = zoomTx.coerceIn(-maxX, maxX)
         aspectContainer.translationY = zoomTy.coerceIn(-maxY, maxY)
     }
