@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
-import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -72,8 +71,6 @@ class VideoFeedCell(
     private var manuallyPaused = false
     private var isCurrent = false
     private var boundKey = ""
-    private var watchStart = 0L
-    private var maxPosMs = 0L
     private var ticker: Runnable? = null
     private var zoomScale = 1f
     private var zoomTx = 0f
@@ -556,8 +553,6 @@ class VideoFeedCell(
         if (!same) {
             prepared = false
             manuallyPaused = false
-            watchStart = 0L
-            maxPosMs = 0L
             resetZoom()
         }
         if (current) {
@@ -637,7 +632,9 @@ class VideoFeedCell(
         val target = pendingSwitch
         pendingSwitch = null
         hideAlbumStrip()
-        target?.let(callbacks::onSwitchTo)
+        if (target == null) return
+        if (target.isVideo() && !target.isRoundVideo()) callbacks.onSwitchTo(target)
+        else callbacks.onJump(target)
     }
 
     private fun videoAttr(doc: TLRPC.Document): TLRPC.TL_documentAttributeVideo? {
@@ -751,13 +748,8 @@ class VideoFeedCell(
         callbacks.onPlaybackState(true)
     }
 
-    fun pause(snap: Boolean = false) {
-        val p = videoPlayer ?: return
-        p.setPlayWhenReady(false)
-        if (snap) {
-            recordWatch()
-            engineRecord("skip")
-        }
+    fun pause() {
+        videoPlayer?.setPlayWhenReady(false)
         callbacks.onPlaybackState(false)
     }
 
@@ -810,13 +802,11 @@ class VideoFeedCell(
             seekBarHelper.setProgress(pos.toFloat() / dur)
             seekBarHelper.setBufferedProgress(p.bufferedPosition.toFloat() / dur)
             timeLabel.text = "${formatTime(pos)} / ${formatTime(dur)}"
-            if (pos > maxPosMs) maxPosMs = pos
         }
         seekBarHost.invalidate()
     }
 
     fun onPageShown() {
-        watchStart = SystemClock.elapsedRealtime()
         isCurrent = true
         message?.let { callbacks.onShown(it) }
         showAlbumStrip()
@@ -827,27 +817,8 @@ class VideoFeedCell(
     fun onPageHidden() {
         hideAlbumStrip()
         AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
-        recordWatch()
         if (rewinder.rewinding) rewinder.cancelRewind()
         pause()
-        val p = videoPlayer
-        val dur = p?.duration ?: 0L
-        val completed = dur > 0 && maxPosMs >= dur * 0.85
-        message?.let { engineRecord(if (completed) "complete" else "skip", it) }
-        maxPosMs = 0L
-    }
-
-    private fun recordWatch() {
-        val mo = message ?: return
-        val elapsed = if (watchStart > 0) SystemClock.elapsedRealtime() - watchStart else 0L
-        watchStart = 0L
-        if (elapsed > 800) {
-            desu.inugram.helpers.videofeed.VideoFeedSignals.tickWatch(currentAccount, mo.getDialogId(), mo.id, elapsed)
-        }
-    }
-
-    private fun engineRecord(event: String, mo: MessageObject? = message) {
-        mo?.let { desu.inugram.helpers.videofeed.VideoFeedEngine.getInstance(currentAccount).recordEvent(it, event) }
     }
 
     fun releasePlayer() {
@@ -855,7 +826,6 @@ class VideoFeedCell(
         stopTicker()
         AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
         hideAlbumStrip()
-        recordWatch()
         if (rewinder.rewinding) {
             rewinder.cancelRewind()
         }

@@ -2473,9 +2473,6 @@
     <string name="InuDrawerFloating">フローティングドロワー</string>
     <string name="InuDrawerItemsAtBottom">下に揃える</string>
     <string name="InuVideoFeed">動画フィード</string>
-    <string name="InuVideoFeedMode">表示モードを切り替え</string>
-    <string name="InuVideoFeedModeRandom">ランダム</string>
-    <string name="InuVideoFeedModeAlgo">おすすめ</string>
     <string name="InuVideoFeedFilter">フィルター</string>
     <string name="InuVideoFeedRefresh">フィードを再読み込み</string>
     <string name="InuVideoFeedEmpty">チャットに動画がまだありません。</string>

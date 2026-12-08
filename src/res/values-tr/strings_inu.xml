@@ -2482,9 +2482,6 @@
     <string name="InuDrawerFloating">Yüzen menü</string>
     <string name="InuDrawerItemsAtBottom">Alta hizala</string>
     <string name="InuVideoFeed">Video akışı</string>
-    <string name="InuVideoFeedMode">Sıralama modunu değiştir</string>
-    <string name="InuVideoFeedModeRandom">Rastgele</string>
-    <string name="InuVideoFeedModeAlgo">Sizin için</string>
     <string name="InuVideoFeedFilter">Filtreler</string>
     <string name="InuVideoFeedRefresh">Akışı yeniden yükle</string>
     <string name="InuVideoFeedEmpty">Sohbetlerinde henüz video bulunamadı.</string>

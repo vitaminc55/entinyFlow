@@ -2485,9 +2485,6 @@
     <string name="InuDrawerFloating">Floating drawer</string>
     <string name="InuDrawerItemsAtBottom">Align to the bottom</string>
     <string name="InuVideoFeed">Video feed</string>
-    <string name="InuVideoFeedMode">Switch push mode</string>
-    <string name="InuVideoFeedModeRandom">Random</string>
-    <string name="InuVideoFeedModeAlgo">For you</string>
     <string name="InuVideoFeedFilter">Filters</string>
     <string name="InuVideoFeedRefresh">Reload feed</string>
     <string name="InuVideoFeedEmpty">No videos found in your chats yet.</string>

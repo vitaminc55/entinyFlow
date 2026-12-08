@@ -2473,9 +2473,6 @@
     <string name="InuDrawerFloating">浮动抽屉</string>
     <string name="InuDrawerItemsAtBottom">底部对齐</string>
     <string name="InuVideoFeed">视频动态</string>
-    <string name="InuVideoFeedMode">切换推荐模式</string>
-    <string name="InuVideoFeedModeRandom">随机</string>
-    <string name="InuVideoFeedModeAlgo">为你推荐</string>
     <string name="InuVideoFeedFilter">筛选</string>
     <string name="InuVideoFeedRefresh">重新加载动态</string>
     <string name="InuVideoFeedEmpty">你的聊天中暂时没有视频。</string>

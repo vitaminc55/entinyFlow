@@ -13,14 +13,6 @@ class VideoFeedConfig private constructor(val account: Int) {
         }
     }
 
-    enum class RankMode(val key: String) {
-        RANDOM("random"), ALGORITHM("algorithm");
-
-        companion object {
-            fun byKey(key: String?) = entries.firstOrNull { it.key == key } ?: RANDOM
-        }
-    }
-
     // sourcesAll = every group and channel; otherwise only selectedDialogIds (empty = none)
     var sourcesAll = true
         private set
@@ -36,11 +28,7 @@ class VideoFeedConfig private constructor(val account: Int) {
         private set
     var maxSizeMb = 0
         private set
-    var rankMode = RankMode.RANDOM
-        private set
     var cooldownMs = DEFAULT_COOLDOWN_MS
-        private set
-    var poolTarget = DEFAULT_POOL_TARGET
         private set
     var preloadAhead = 2
         private set
@@ -57,9 +45,7 @@ class VideoFeedConfig private constructor(val account: Int) {
         maxDurationSec: Int = this.maxDurationSec,
         minSizeMb: Int = this.minSizeMb,
         maxSizeMb: Int = this.maxSizeMb,
-        rankMode: RankMode = this.rankMode,
         cooldownMs: Long = this.cooldownMs,
-        poolTarget: Int = this.poolTarget,
         preloadAhead: Int = this.preloadAhead,
         preloadOnMetered: Boolean = this.preloadOnMetered,
     ) {
@@ -70,9 +56,7 @@ class VideoFeedConfig private constructor(val account: Int) {
         this.maxDurationSec = maxDurationSec.coerceAtLeast(0)
         this.minSizeMb = minSizeMb.coerceAtLeast(0)
         this.maxSizeMb = maxSizeMb.coerceAtLeast(0)
-        this.rankMode = rankMode
         this.cooldownMs = cooldownMs.coerceAtLeast(0)
-        this.poolTarget = poolTarget.coerceIn(50, 1000)
         this.preloadAhead = preloadAhead.coerceIn(0, 4)
         this.preloadOnMetered = preloadOnMetered
         save()
@@ -80,7 +64,7 @@ class VideoFeedConfig private constructor(val account: Int) {
 
     fun snapshot(): Snapshot = Snapshot(
         sourcesAll, selectedDialogIds, orientation, minDurationSec, maxDurationSec,
-        minSizeMb, maxSizeMb, rankMode, cooldownMs, poolTarget, preloadAhead, preloadOnMetered
+        minSizeMb, maxSizeMb, cooldownMs, preloadAhead, preloadOnMetered
     )
 
     data class Snapshot(
@@ -91,9 +75,7 @@ class VideoFeedConfig private constructor(val account: Int) {
         val maxDurationSec: Int,
         val minSizeMb: Int,
         val maxSizeMb: Int,
-        val rankMode: RankMode,
         val cooldownMs: Long,
-        val poolTarget: Int,
         val preloadAhead: Int,
         val preloadOnMetered: Boolean,
     ) {
@@ -121,9 +103,7 @@ class VideoFeedConfig private constructor(val account: Int) {
             .putInt(KEY_MAX_DUR, maxDurationSec)
             .putInt(KEY_MIN_SIZE, minSizeMb)
             .putInt(KEY_MAX_SIZE, maxSizeMb)
-            .putString(KEY_MODE, rankMode.key)
             .putLong(KEY_COOLDOWN, cooldownMs)
-            .putInt(KEY_POOL, poolTarget)
             .putInt(KEY_PRELOAD, preloadAhead)
             .putBoolean(KEY_METERED, preloadOnMetered)
             .apply()
@@ -141,9 +121,7 @@ class VideoFeedConfig private constructor(val account: Int) {
         maxDurationSec = p.getInt(KEY_MAX_DUR, 0)
         minSizeMb = p.getInt(KEY_MIN_SIZE, 0)
         maxSizeMb = p.getInt(KEY_MAX_SIZE, 0)
-        rankMode = RankMode.byKey(p.getString(KEY_MODE, null))
         cooldownMs = p.getLong(KEY_COOLDOWN, DEFAULT_COOLDOWN_MS)
-        poolTarget = p.getInt(KEY_POOL, DEFAULT_POOL_TARGET)
         preloadAhead = p.getInt(KEY_PRELOAD, 2)
         preloadOnMetered = p.getBoolean(KEY_METERED, false)
     }
@@ -157,14 +135,11 @@ class VideoFeedConfig private constructor(val account: Int) {
         private const val KEY_MAX_DUR = "max_dur"
         private const val KEY_MIN_SIZE = "min_size"
         private const val KEY_MAX_SIZE = "max_size"
-        private const val KEY_MODE = "mode"
         private const val KEY_COOLDOWN = "cooldown"
-        private const val KEY_POOL = "pool"
         private const val KEY_PRELOAD = "preload"
         private const val KEY_METERED = "metered"
 
         const val DEFAULT_COOLDOWN_MS = 30 * 60 * 1000L
-        const val DEFAULT_POOL_TARGET = 300
 
         private val instances = HashMap<Int, VideoFeedConfig>()
 

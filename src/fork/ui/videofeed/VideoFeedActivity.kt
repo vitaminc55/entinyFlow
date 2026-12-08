@@ -62,7 +62,6 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
 
     override fun onResume() {
         super.onResume()
-        updateSubtitle()
         resumePlayback()
     }
 
@@ -81,21 +80,11 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
                 when (id) {
                     -1 -> finishFragment()
                     MENU_FILTER -> presentFragment(VideoFeedSettingsActivity())
-                    MENU_MODE -> {
-                        val cfg = VideoFeedConfig.getInstance(currentAccount)
-                        val next = if (cfg.snapshot().rankMode == VideoFeedConfig.RankMode.RANDOM)
-                            VideoFeedConfig.RankMode.ALGORITHM else VideoFeedConfig.RankMode.RANDOM
-                        cfg.update(rankMode = next)
-                        engine?.reshuffle()
-                        updateSubtitle()
-                    }
                     MENU_REFRESH -> engine?.start()
                 }
             }
         })
         val menu = actionBar.createMenu()
-        menu.addItem(MENU_MODE, R.drawable.msg_video)
-            .setContentDescription(LocaleController.getString(R.string.InuVideoFeedMode))
         menu.addItem(MENU_FILTER, R.drawable.msg_settings)
             .setContentDescription(LocaleController.getString(R.string.InuVideoFeedFilter))
         menu.addItem(MENU_REFRESH, R.drawable.msg_retry)
@@ -122,7 +111,7 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
         emptyView = empty
 
         val loading = ProgressBar(context)
-        loading.visibility = View.GONE
+        loading.visibility = View.VISIBLE
         root.addView(loading, LayoutHelper.createFrame(48, 48, Gravity.CENTER))
         loadingView = loading
 
@@ -141,16 +130,8 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
             }
         })
 
-        updateSubtitle()
         engine?.start()
         return root
-    }
-
-    private fun updateSubtitle() {
-        val mode = if (config.snapshot().rankMode == VideoFeedConfig.RankMode.RANDOM)
-            LocaleController.getString(R.string.InuVideoFeedModeRandom)
-        else LocaleController.getString(R.string.InuVideoFeedModeAlgo)
-        actionBar.setSubtitle("${LocaleController.getString(R.string.InuVideoFeed)} · $mode")
     }
 
     private fun settle() {
@@ -173,7 +154,7 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
         findCell(pos)?.onPageShown()
         val eng = engine
         val mo = eng?.itemAt(pos)
-        if (mo != null) eng?.recordEvent(mo, "show")
+        if (mo != null) eng?.onShown(mo)
         preloadAround(pos)
     }
 
@@ -226,8 +207,10 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
     override fun onFeedUpdated(reset: Boolean) {
         AndroidUtilities.runOnUIThread {
             adapter?.notifyDataSetChanged()
-            emptyView?.visibility = if ((engine?.size() ?: 0) == 0) View.VISIBLE else View.GONE
-            loadingView?.visibility = View.GONE
+            val empty = (engine?.size() ?: 0) == 0
+            val scanning = engine?.isScanning() == true
+            emptyView?.visibility = if (empty && !scanning) View.VISIBLE else View.GONE
+            loadingView?.visibility = if (empty && scanning) View.VISIBLE else View.GONE
             if (reset) {
                 currentPosition = 0
                 listView?.scrollToPosition(0)
@@ -269,7 +252,6 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
                 BookmarksHelper.Result.REMOVED -> bulletins.createSimpleBulletin(R.raw.ic_delete, text)
             }
             bulletin.show()
-            if (result == BookmarksHelper.Result.ADDED) engine?.recordEvent(message, "like")
             findCell(currentPosition)?.refreshLikeState()
         }
 
@@ -302,7 +284,7 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
         }
 
         override fun onShown(message: MessageObject) {
-            engine?.recordEvent(message, "show")
+            engine?.onShown(message)
         }
 
         override fun onSwitchTo(message: MessageObject) {
@@ -351,7 +333,6 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
     }
 
     companion object {
-        private const val MENU_MODE = 1
         private const val MENU_FILTER = 2
         private const val MENU_REFRESH = 3
     }

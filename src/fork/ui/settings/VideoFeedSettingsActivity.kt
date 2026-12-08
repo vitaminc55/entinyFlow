@@ -53,11 +53,6 @@ class VideoFeedSettingsActivity : SettingsPageActivity() {
             items.add(UItem.asRadio(p.id, LocaleController.getString(p.label)).setChecked(snap.minSizeMb == p.min && snap.maxSizeMb == p.max))
         }
 
-        items.add(UItem.asHeader(LocaleController.getString(R.string.InuVideoFeedMode)))
-        for (mode in VideoFeedConfig.RankMode.entries) {
-            items.add(UItem.asRadio(modeId(mode), LocaleController.getString(modeLabel(mode))).setChecked(snap.rankMode == mode))
-        }
-
         items.add(UItem.asHeader(LocaleController.getString(R.string.InuVideoFeedNetwork)))
         items.add(UItem.asCheck(CHECK_METERED, LocaleController.getString(R.string.InuVideoFeedPreloadMetered)).setChecked(snap.preloadOnMetered))
         items.add(UItem.asShadow(null))
@@ -78,10 +73,6 @@ class VideoFeedSettingsActivity : SettingsPageActivity() {
                 val p = SIZE_PRESETS.first { it.id == item.id }
                 applyConfig { update(minSizeMb = p.min, maxSizeMb = p.max) }
             }
-            in MODE_IDS -> {
-                val m = VideoFeedConfig.RankMode.entries[MODE_IDS.indexOf(item.id)]
-                applyConfig { update(rankMode = m) }
-            }
             CHECK_METERED -> applyConfig { update(preloadOnMetered = !preloadOnMetered) }
         }
     }
@@ -93,17 +84,11 @@ class VideoFeedSettingsActivity : SettingsPageActivity() {
     }
 
     private fun orientationId(o: VideoFeedConfig.Orientation): Int = ORIENTATION_IDS[o.ordinal]
-    private fun modeId(m: VideoFeedConfig.RankMode): Int = MODE_IDS[m.ordinal]
 
     private fun orientationLabel(o: VideoFeedConfig.Orientation): Int = when (o) {
         VideoFeedConfig.Orientation.ANY -> R.string.InuVideoFeedOrientAny
         VideoFeedConfig.Orientation.PORTRAIT -> R.string.InuVideoFeedOrientPortrait
         VideoFeedConfig.Orientation.LANDSCAPE -> R.string.InuVideoFeedOrientLandscape
-    }
-
-    private fun modeLabel(mode: VideoFeedConfig.RankMode): Int = when (mode) {
-        VideoFeedConfig.RankMode.RANDOM -> R.string.InuVideoFeedModeRandom
-        VideoFeedConfig.RankMode.ALGORITHM -> R.string.InuVideoFeedModeAlgo
     }
 
     private class RangePreset(val id: Int, val min: Int, val max: Int, val label: Int)
@@ -129,6 +114,5 @@ class VideoFeedSettingsActivity : SettingsPageActivity() {
             RangePreset(InuUtils.generateId(), 0, 1024, R.string.InuVideoFeedSizeLarge),
         )
         private val SIZE_IDS = SIZE_PRESETS.map { it.id }
-        private val MODE_IDS = VideoFeedConfig.RankMode.entries.map { InuUtils.generateId() }
     }
 }

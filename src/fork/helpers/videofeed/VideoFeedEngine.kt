@@ -2,7 +2,6 @@ package desu.inugram.helpers.videofeed
 
 import android.util.LongSparseArray
 import org.telegram.messenger.AndroidUtilities
-import org.telegram.messenger.ChatObject
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.messenger.DialogObject
 import org.telegram.messenger.FileLog
@@ -37,17 +36,20 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
     // key = "dialogId:msgId"
     private val pool = LinkedHashMap<String, MessageObject>()
     private val inFeed = HashSet<String>()
+    private val watched = HashSet<String>()
     private val feed = ArrayList<MessageObject>()
 
     private var pagesInFlight = 0
     private var listener: Listener? = null
+    private var scanStartTime = 0L
     private val rng = java.util.Random()
 
     private val PAGE_SIZE = 30
     private val MAX_PAGES_PER_REFILL = 6
     private val FEED_CHUNK = 60
     private val REFILL_THRESHOLD = 25
-    private val EPSILON = 0.15
+    private val FIRST_DEAL_POOL = 600
+    private val FIRST_DEAL_TIMEOUT_MS = 8000L
 
     companion object {
         private val instances = LongSparseArray<VideoFeedEngine>()
@@ -74,6 +76,7 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
         started = true
         pool.clear()
         inFeed.clear()
+        watched.clear()
         feed.clear()
         dialogCursors.clear()
         dialogOrder.clear()
@@ -91,6 +94,9 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
         }
         // shuffled dialog order keeps the push non-sequential across sources
         Collections.shuffle(dialogOrder, rng)
+        scanStartTime = System.currentTimeMillis()
+        AndroidUtilities.cancelRunOnUIThread(dealCheckRunnable)
+        AndroidUtilities.runOnUIThread(dealCheckRunnable)
         listener?.onFeedUpdated(true)
         pumpPages(snap)
     }
@@ -100,20 +106,30 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
         generation++
         pagesInFlight = 0
         inFlight.clear()
+        AndroidUtilities.cancelRunOnUIThread(dealCheckRunnable)
     }
+
+    // fallback deal trigger: reposts every 500ms while the first deal is pending, so a stalled mediaDidLoad cannot block it forever
+    private val dealCheckRunnable = object : Runnable {
+        override fun run() {
+            if (!started) return
+            val drained = pagesInFlight == 0 && dialogCursors.isEmpty()
+            if (feed.isEmpty()) {
+                if (pool.isNotEmpty() && (drained || pool.size >= FIRST_DEAL_POOL ||
+                        System.currentTimeMillis() - scanStartTime >= FIRST_DEAL_TIMEOUT_MS)
+                ) {
+                    refill(config.snapshot(), true)
+                } else if (!drained) {
+                    AndroidUtilities.runOnUIThread(this, 500)
+                }
+            }
+            checkDrained()
+        }
+    }
+
+    fun isScanning() = started && (pagesInFlight > 0 || dialogCursors.isNotEmpty())
 
     fun isRunning() = started
-
-    private fun isChannel(dialogId: Long): Boolean {
-        if (!DialogObject.isChatDialog(dialogId)) return false
-        return ChatObject.isChannel(-dialogId, currentAccount)
-    }
-
-    private fun isGroup(dialogId: Long): Boolean {
-        if (!DialogObject.isChatDialog(dialogId)) return false
-        val chat = messagesController.getChat(-dialogId) ?: return false
-        return ChatObject.isMegagroup(chat)
-    }
 
     // sourcesAll = every group and channel dialog; otherwise only the picked dialogs
     private fun dialogAllowed(dialogId: Long, snap: VideoFeedConfig.Snapshot): Boolean {
@@ -150,10 +166,6 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
         }
         checkDrained()
     }
-
-    // wait for a full chunk (or for scanning to finish) so the deal sees every source, not just the first page that landed
-    private fun poolReady(): Boolean =
-        pool.size >= FEED_CHUNK || (pagesInFlight == 0 && dialogCursors.isEmpty())
 
     private fun checkDrained() {
         if (!started) return
@@ -195,13 +207,15 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
 
         AndroidUtilities.runOnUIThread {
             if (!started) return@runOnUIThread
-            if (feed.size < REFILL_THRESHOLD && pool.isNotEmpty() && poolReady()) {
+            val drained = pagesInFlight == 0 && dialogCursors.isEmpty()
+            if (feed.isEmpty()) {
+                // prefer waiting for the full scan, but deal early once the pool is big enough
+                if (drained || pool.size >= FIRST_DEAL_POOL) refill(snap, true)
+            } else if (feed.size < REFILL_THRESHOLD && pool.isNotEmpty()) {
                 refill(snap, false)
-            } else if (feed.isEmpty() && pool.size >= snap.poolTarget / 4 && poolReady()) {
-                refill(snap, true)
             }
-            if (pagesInFlight == 0 && dialogCursors.isNotEmpty()) {
-                if (pool.size < snap.poolTarget || feed.size < REFILL_THRESHOLD) pumpPages(snap)
+            if (!drained && pagesInFlight == 0 && dialogCursors.isNotEmpty()) {
+                pumpPages(snap)
             }
             checkDrained()
         }
@@ -248,9 +262,10 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
     private fun refill(snap: VideoFeedConfig.Snapshot, reset: Boolean) {
         if (reset) {
             for (mo in feed) {
-                inFeed.remove(feedKey(mo.getDialogId(), mo.id))
-                if (accepts(mo, mo.getDialogId(), snap)) {
-                    pool.putIfAbsent(feedKey(mo.getDialogId(), mo.id), mo)
+                val key = feedKey(mo.getDialogId(), mo.id)
+                inFeed.remove(key)
+                if (!watched.contains(key) && accepts(mo, mo.getDialogId(), snap)) {
+                    pool.putIfAbsent(key, mo)
                 }
             }
             feed.clear()
@@ -263,29 +278,8 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
             byDialog.getOrPut(e.value.getDialogId()) { ArrayList() }.add(e.key to e.value)
         }
         val dialogs = byDialog.keys.toMutableList()
-        val now = System.currentTimeMillis() / 1000.0
-        fun score(mo: MessageObject): Double {
-            var s = VideoFeedSignals.scoreForDialog(currentAccount, mo.getDialogId())
-            s += VideoFeedSignals.durationAffinity(currentAccount, mo.getDuration())
-            val ageDays = (now - mo.messageOwner.date) / 86400.0
-            if (ageDays in 0.0..7.0) s += 0.6 * (1.0 - ageDays / 7.0)
-            return s + rng.nextDouble() * 0.5
-        }
-        when (snap.rankMode) {
-            VideoFeedConfig.RankMode.RANDOM -> {
-                dialogs.shuffle(rng)
-                byDialog.values.forEach { it.shuffle(rng) }
-            }
-            VideoFeedConfig.RankMode.ALGORITHM -> {
-                if (rng.nextDouble() < EPSILON) {
-                    dialogs.shuffle(rng)
-                    byDialog.values.forEach { it.shuffle(rng) }
-                } else {
-                    byDialog.values.forEach { list -> list.sortByDescending { score(it.second) } }
-                    dialogs.sortByDescending { byDialog.getValue(it).first().let { score(it.second) } }
-                }
-            }
-        }
+        dialogs.shuffle(rng)
+        byDialog.values.forEach { it.shuffle(rng) }
 
         val chunk = ArrayList<MessageObject>(FEED_CHUNK)
         var progress = true
@@ -343,7 +337,9 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
         val n = index.coerceAtMost(feed.size)
         repeat(n) {
             val mo = feed.removeAt(0)
-            inFeed.remove(feedKey(mo.getDialogId(), mo.id))
+            val key = feedKey(mo.getDialogId(), mo.id)
+            inFeed.remove(key)
+            watched.add(key)
         }
         return n
     }
@@ -351,43 +347,15 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
     fun onConsumed() {
         val snap = config.snapshot()
         if (feed.size < REFILL_THRESHOLD) {
-            if (pool.isNotEmpty() && poolReady()) refill(snap, false)
+            if (pool.isNotEmpty()) refill(snap, false)
             if (pagesInFlight == 0 && dialogCursors.isNotEmpty()) pumpPages(snap)
             checkDrained()
         }
     }
 
-    fun recordEvent(mo: MessageObject, event: String, watchMs: Long = 0) {
-        val dialogId = mo.getDialogId()
-        when (event) {
-            "show" -> {
-                VideoFeedSignals.markShown(currentAccount, dialogId, mo.id)
-                VideoFeedSignals.record(currentAccount, dialogId, mo.id, "show")
-                VideoFeedSignals.recordSource(currentAccount, sourceKey(dialogId), "show")
-            }
-            "tick" -> VideoFeedSignals.tickWatch(currentAccount, dialogId, mo.id, watchMs)
-            "complete" -> {
-                VideoFeedSignals.record(currentAccount, dialogId, mo.id, "complete")
-                VideoFeedSignals.recordSource(currentAccount, sourceKey(dialogId), "complete")
-                VideoFeedSignals.recordDuration(currentAccount, mo.getDuration(), true)
-            }
-            "skip" -> {
-                VideoFeedSignals.record(currentAccount, dialogId, mo.id, "skip")
-                VideoFeedSignals.recordSource(currentAccount, sourceKey(dialogId), "skip")
-                VideoFeedSignals.recordDuration(currentAccount, mo.getDuration(), false)
-            }
-            "like" -> {
-                VideoFeedSignals.record(currentAccount, dialogId, mo.id, "like")
-                VideoFeedSignals.recordSource(currentAccount, sourceKey(dialogId), "like")
-            }
-        }
-    }
-
-    private fun sourceKey(dialogId: Long): String = when {
-        DialogObject.isUserDialog(dialogId) -> "user"
-        isChannel(dialogId) -> "channel"
-        isGroup(dialogId) -> "group"
-        else -> "other"
+    fun onShown(mo: MessageObject) {
+        watched.add(feedKey(mo.getDialogId(), mo.id))
+        VideoFeedSignals.markShown(currentAccount, mo.getDialogId(), mo.id)
     }
 
     fun reshuffle() {
@@ -395,7 +363,7 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
         val it = pool.entries.iterator()
         while (it.hasNext()) {
             val e = it.next()
-            if (!accepts(e.value, e.value.getDialogId(), snap)) it.remove()
+            if (!accepts(e.value, e.value.getDialogId(), snap) || watched.contains(e.key)) it.remove()
         }
         refill(snap, true)
         listener?.onFeedUpdated(true)

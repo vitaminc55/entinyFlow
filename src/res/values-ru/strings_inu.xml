@@ -2501,9 +2501,6 @@
     <string name="InuDrawerFloating">Плавающее меню</string>
     <string name="InuDrawerItemsAtBottom">Прижать к низу</string>
     <string name="InuVideoFeed">Видеолента</string>
-    <string name="InuVideoFeedMode">Сменить режим подачи</string>
-    <string name="InuVideoFeedModeRandom">Случайно</string>
-    <string name="InuVideoFeedModeAlgo">Для вас</string>
     <string name="InuVideoFeedFilter">Фильтры</string>
     <string name="InuVideoFeedRefresh">Обновить ленту</string>
     <string name="InuVideoFeedEmpty">В ваших чатах пока нет видео.</string>

@@ -2484,9 +2484,6 @@
     <string name="InuDrawerFloating">منوی کناری شناور</string>
     <string name="InuDrawerItemsAtBottom">تراز در پایین</string>
     <string name="InuVideoFeed">فید ویدیو</string>
-    <string name="InuVideoFeedMode">تغییر حالت مرتب‌سازی</string>
-    <string name="InuVideoFeedModeRandom">تصادفی</string>
-    <string name="InuVideoFeedModeAlgo">برای شما</string>
     <string name="InuVideoFeedFilter">فیلترها</string>
     <string name="InuVideoFeedRefresh">بارگیری مجدد فید</string>
     <string name="InuVideoFeedEmpty">هنوز ویدیویی در گفتگوهای شما یافت نشد.</string>

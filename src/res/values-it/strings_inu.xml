@@ -2508,9 +2508,6 @@ Anche concedendoli, un plugin può comunque:</string>
     <string name="InuDrawerFloating">Menu laterale flottante</string>
     <string name="InuDrawerItemsAtBottom">Allinea in basso</string>
     <string name="InuVideoFeed">Feed video</string>
-    <string name="InuVideoFeedMode">Cambia modalità di ordine</string>
-    <string name="InuVideoFeedModeRandom">Casuale</string>
-    <string name="InuVideoFeedModeAlgo">Per te</string>
     <string name="InuVideoFeedFilter">Filtri</string>
     <string name="InuVideoFeedRefresh">Ricarica feed</string>
     <string name="InuVideoFeedEmpty">Nessun video trovato nelle tue chat.</string>

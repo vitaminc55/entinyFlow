@@ -2495,9 +2495,6 @@
     <string name="InuDrawerFloating">القائمة الجانبية العائمة</string>
     <string name="InuDrawerItemsAtBottom">المحاذاة إلى الأسفل</string>
     <string name="InuVideoFeed">موجز الفيديو</string>
-    <string name="InuVideoFeedMode">تبديل نمط العرض</string>
-    <string name="InuVideoFeedModeRandom">عشوائي</string>
-    <string name="InuVideoFeedModeAlgo">لك</string>
     <string name="InuVideoFeedFilter">الفلاتر</string>
     <string name="InuVideoFeedRefresh">إعادة تحميل الموجز</string>
     <string name="InuVideoFeedEmpty">لم يتم العثور على فيديوهات في محادثاتك بعد.</string>
