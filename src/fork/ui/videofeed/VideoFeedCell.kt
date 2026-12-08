@@ -4,8 +4,10 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
 import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.Gravity
@@ -30,8 +32,10 @@ import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.SimpleTextView
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.AspectRatioFrameLayout
+import org.telegram.tgnet.tl.TL_iv
 import org.telegram.ui.Components.BackupImageView
 import org.telegram.ui.Components.CubicBezierInterpolator
+import org.telegram.ui.Components.GroupedPhotosListView
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.RadialProgressView
 import org.telegram.ui.Components.SeekSpeedDrawable
@@ -56,6 +60,7 @@ class VideoFeedCell(
         fun onJump(message: MessageObject)
         fun onMuteChanged(muted: Boolean)
         fun onShown(message: MessageObject)
+        fun onSwitchTo(message: MessageObject)
         fun onPlaybackState(active: Boolean)
         fun isMuted(): Boolean
     }
@@ -89,10 +94,23 @@ class VideoFeedCell(
     private val centerPlay: ImageView
     private val buffering: RadialProgressView
     private val bottomBar: LinearLayout
+    private lateinit var scrim: View
+    private lateinit var rail: LinearLayout
+    private lateinit var playPauseButton: ImageView
+    private var controlsVisible = true
+    private val hideControlsRunnable = Runnable { setControlsVisible(false) }
     private val sourceLabel: SimpleTextView
     private val captionLabel: SimpleTextView
     private val timeLabel: SimpleTextView
     private lateinit var seekBarHost: View
+    private val albumStrip: GroupedPhotosListView
+    private var album: desu.inugram.helpers.videofeed.VideoFeedAlbum.Album? = null
+    private var pendingSwitch: MessageObject? = null
+    private val switchCommitRunnable = Runnable {
+        val target = pendingSwitch
+        pendingSwitch = null
+        target?.let(callbacks::onSwitchTo)
+    }
     private val likeButton: ImageView
     private val shareButton: ImageView
     private val muteButton: ImageView
@@ -115,9 +133,9 @@ class VideoFeedCell(
         aspectContainer.addView(textureView, LayoutHelper.createFrameMatchParent())
 
         buffering = RadialProgressView(context)
-        buffering.setSize(AndroidUtilities.dp(48f))
+        buffering.setSize(AndroidUtilities.dp(40f))
         buffering.visibility = View.GONE
-        addView(buffering, LayoutHelper.createFrame(48, 48, Gravity.CENTER))
+        addView(buffering, LayoutHelper.createFrame(64, 64, Gravity.CENTER))
 
         centerPlay = ImageView(context)
         centerPlay.setImageResource(R.drawable.ic_play)
@@ -126,7 +144,7 @@ class VideoFeedCell(
         centerPlay.visibility = View.GONE
         addView(centerPlay, LayoutHelper.createFrame(64, 64, Gravity.CENTER))
 
-        val scrim = View(context)
+        scrim = View(context)
         scrim.setBackground(GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Color.TRANSPARENT, ColorUtils.setAlphaComponent(Color.BLACK, 140))
@@ -136,27 +154,66 @@ class VideoFeedCell(
         bottomBar = LinearLayout(context)
         bottomBar.orientation = LinearLayout.VERTICAL
         val bottomMargin = 8f + (AndroidUtilities.navigationBarHeight / AndroidUtilities.density).coerceAtLeast(20f)
-        addView(bottomBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.BOTTOM or Gravity.START, 16f, 0f, 16f, bottomMargin))
+        val bottomBarParams = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.BOTTOM or Gravity.START, 16f, 0f, 16f, bottomMargin)
+        addView(bottomBar, bottomBarParams)
 
         sourceLabel = SimpleTextView(context)
-        sourceLabel.setTextSize(15)
+        sourceLabel.setTextSize(18)
+        sourceLabel.setTypeface(Typeface.DEFAULT_BOLD)
         sourceLabel.setTextColor(Color.WHITE)
         sourceLabel.setEllipsizeByGradient(true)
         sourceLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
         bottomBar.addView(sourceLabel, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT))
 
         captionLabel = SimpleTextView(context)
-        captionLabel.setTextSize(13)
-        captionLabel.setTextColor(ColorUtils.setAlphaComponent(Color.WHITE, 210))
+        captionLabel.setTextSize(16)
+        captionLabel.setTextColor(Color.WHITE)
         captionLabel.setMaxLines(1)
         captionLabel.setEllipsizeByGradient(true)
         captionLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
         bottomBar.addView(captionLabel, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 4f, 0f, 0f, 0f))
 
+        albumStrip = GroupedPhotosListView(context, AndroidUtilities.dp(10f))
+        // entiny: stock draws a translucent black bar behind thumbnails; swap its paint for a transparent one
+        try {
+            val paintField = GroupedPhotosListView::class.java.getDeclaredField("backgroundPaint")
+            paintField.isAccessible = true
+            paintField.set(albumStrip, object : Paint() {
+                override fun setAlpha(alpha: Int) {}
+            }.apply { color = Color.TRANSPARENT })
+        } catch (ignored: Throwable) {
+        }
+        albumStrip.visibility = View.GONE
+        albumStrip.isClickable = true
+        albumStrip.setDelegate(object : GroupedPhotosListView.GroupedPhotosListViewDelegate {
+            override fun getCurrentIndex(): Int = album?.currentIndex ?: 0
+            override fun getCurrentAccount(): Int = this@VideoFeedCell.currentAccount
+            override fun getAvatarsDialogId(): Long = 0L
+            override fun getSlideshowMessageId(): Int = 0
+            override fun getImagesArrLocations(): ArrayList<ImageLocation>? = null
+            override fun getImagesArr(): ArrayList<MessageObject>? = album?.messages
+            override fun getPageBlockArr(): List<TL_iv.PageBlock>? = null
+            override fun getParentObject(): Any? = null
+            override fun setCurrentIndex(index: Int) {
+                pendingSwitch = album?.messages?.getOrNull(index)
+                albumStrip.removeCallbacks(switchCommitRunnable)
+                albumStrip.postDelayed(switchCommitRunnable, 120)
+            }
+            override fun onShowAnimationStart() {
+                albumStrip.requestLayout()
+            }
+            override fun onStopScrolling() {
+                commitPendingSwitch()
+            }
+            override fun validGroupId(groupId: Long): Boolean = true
+            override fun forceAll(): Boolean = false
+        })
+        addView(albumStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 68, Gravity.BOTTOM))
+
         val seekRow = LinearLayout(context)
         seekRow.orientation = LinearLayout.HORIZONTAL
         seekRow.gravity = Gravity.CENTER_VERTICAL
-        bottomBar.addView(seekRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT.toFloat(), 34f))
+        bottomBar.addView(seekRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT.toFloat(), 40f))
 
         seekBarHost = object : View(context) {
             override fun onDraw(canvas: Canvas) {
@@ -197,6 +254,13 @@ class VideoFeedCell(
                 seekBarHost.invalidate()
             }
         })
+        playPauseButton = ImageView(context)
+        playPauseButton.setImageResource(R.drawable.ic_play)
+        playPauseButton.scaleType = ImageView.ScaleType.CENTER
+        playPauseButton.setColorFilter(Color.WHITE)
+        playPauseButton.setOnClickListener { togglePlayback() }
+        seekRow.addView(playPauseButton, LinearLayout.LayoutParams(AndroidUtilities.dp(24f), AndroidUtilities.dp(24f)))
+
         seekBarHost.isClickable = true
         val barParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
         barParams.setMargins(AndroidUtilities.dp(8f), 0, AndroidUtilities.dp(4f), 0)
@@ -204,12 +268,12 @@ class VideoFeedCell(
 
         timeLabel = SimpleTextView(context)
         timeLabel.setWidthWrapContent(true)
-        timeLabel.setTextSize(12)
+        timeLabel.setTextSize(14)
         timeLabel.setTextColor(Color.WHITE)
         timeLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
         seekRow.addView(timeLabel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        val rail = LinearLayout(context)
+        rail = LinearLayout(context)
         rail.orientation = LinearLayout.VERTICAL
         rail.gravity = Gravity.CENTER_HORIZONTAL
         addView(rail, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT.toFloat(), LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.END or Gravity.CENTER_VERTICAL, 0f, 0f, 12f, 0f))
@@ -273,7 +337,15 @@ class VideoFeedCell(
 
         val gesture = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                togglePlayback()
+                val r = AndroidUtilities.dp(50f)
+                if (centerPlay.visibility == View.VISIBLE &&
+                    kotlin.math.abs(e.x - width / 2f) < r && kotlin.math.abs(e.y - height / 2f) < r
+                ) {
+                    togglePlayback()
+                    if (videoPlayer?.isPlaying() == true) scheduleControlsHide() else AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
+                    return true
+                }
+                setControlsVisible(!controlsVisible)
                 return true
             }
 
@@ -335,6 +407,9 @@ class VideoFeedCell(
                     panLastX = ev.x
                     panLastY = ev.y
                     if (zoomScale > 1f) parent?.requestDisallowInterceptTouchEvent(true)
+                    if (controlsVisible && videoPlayer?.isPlaying() == true) {
+                        AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
+                    }
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (rewinder.rewinding) {
@@ -355,6 +430,9 @@ class VideoFeedCell(
                     performClick()
                     if (rewinder.rewinding) {
                         rewinder.cancelRewind()
+                    }
+                    if (controlsVisible && videoPlayer?.isPlaying() == true) {
+                        scheduleControlsHide()
                     }
                 }
             }
@@ -465,6 +543,16 @@ class VideoFeedCell(
         playbackSpeed = 1f
         speedButton.text = speedLabel(1f)
 
+        controlsVisible = true
+        bottomBar.alpha = 1f
+        bottomBar.translationY = 0f
+        bottomBar.visibility = View.VISIBLE
+        scrim.alpha = 1f
+        scrim.visibility = View.VISIBLE
+        rail.alpha = 1f
+        rail.visibility = View.VISIBLE
+        AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
+
         if (!same) {
             prepared = false
             manuallyPaused = false
@@ -474,7 +562,82 @@ class VideoFeedCell(
         }
         if (current) {
             ensurePlayer()
+        } else {
+            hideAlbumStrip()
         }
+    }
+
+    private fun showAlbumStrip() {
+        val mo = message ?: return hideAlbumStrip()
+        album = null
+        albumStrip.clear()
+        albumStrip.visibility = View.GONE
+        desu.inugram.helpers.videofeed.VideoFeedAlbum.get(currentAccount, mo) { result ->
+            if (!isCurrent || message !== mo) return@get
+            album = result
+            if (result != null) {
+                albumStrip.fillList()
+                updateAlbumStripVisibility()
+            }
+        }
+    }
+
+    private fun hideAlbumStrip() {
+        album = null
+        pendingSwitch = null
+        albumStrip.removeCallbacks(switchCommitRunnable)
+        albumStrip.clear()
+        albumStrip.visibility = View.GONE
+    }
+
+    private fun updateAlbumStripVisibility() {
+        albumStrip.visibility = if (album != null && controlsVisible) View.VISIBLE else View.GONE
+    }
+
+    private fun setControlsVisible(visible: Boolean) {
+        if (controlsVisible == visible) {
+            if (visible) scheduleControlsHide()
+            return
+        }
+        controlsVisible = visible
+        val alpha = if (visible) 1f else 0f
+        val dy = if (visible) 0f else AndroidUtilities.dp(16f).toFloat()
+        bottomBar.animate().cancel()
+        scrim.animate().cancel()
+        rail.animate().cancel()
+        bottomBar.animate().alpha(alpha).translationY(dy).setDuration(200).withEndAction {
+            if (!controlsVisible) bottomBar.visibility = View.INVISIBLE
+        }.start()
+        scrim.animate().alpha(alpha).setDuration(200).withEndAction {
+            if (!controlsVisible) scrim.visibility = View.INVISIBLE
+        }.start()
+        rail.animate().alpha(alpha).setDuration(200).withEndAction {
+            if (!controlsVisible) rail.visibility = View.INVISIBLE
+        }.start()
+        if (visible) {
+            bottomBar.visibility = View.VISIBLE
+            scrim.visibility = View.VISIBLE
+            rail.visibility = View.VISIBLE
+            updateAlbumStripVisibility()
+            scheduleControlsHide()
+        } else {
+            updateAlbumStripVisibility()
+            AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
+        }
+    }
+
+    private fun scheduleControlsHide() {
+        if (videoPlayer?.isPlaying() != true) return
+        AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
+        AndroidUtilities.runOnUIThread(hideControlsRunnable, 3000)
+    }
+
+    private fun commitPendingSwitch() {
+        albumStrip.removeCallbacks(switchCommitRunnable)
+        val target = pendingSwitch
+        pendingSwitch = null
+        hideAlbumStrip()
+        target?.let(callbacks::onSwitchTo)
     }
 
     private fun videoAttr(doc: TLRPC.Document): TLRPC.TL_documentAttributeVideo? {
@@ -499,10 +662,13 @@ class VideoFeedCell(
                     buffering.visibility = if (player.isBuffering() && player.isPlaying()) View.VISIBLE else View.GONE
                     centerPlay.visibility = if (!player.isPlaying() && player.isPlayerPrepared()) View.VISIBLE else View.GONE
                     centerPlay.setImageResource(if (player.isPlaying()) R.drawable.ic_pause else R.drawable.ic_play)
+                    playPauseButton.setImageResource(if (player.isPlaying()) R.drawable.ic_pause else R.drawable.ic_play)
                     if (playWhenReady) {
                         startTicker()
+                        scheduleControlsHide()
                     } else {
                         stopTicker()
+                        AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
                     }
                 }
             }
@@ -653,10 +819,14 @@ class VideoFeedCell(
         watchStart = SystemClock.elapsedRealtime()
         isCurrent = true
         message?.let { callbacks.onShown(it) }
+        showAlbumStrip()
         play()
+        scheduleControlsHide()
     }
 
     fun onPageHidden() {
+        hideAlbumStrip()
+        AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
         recordWatch()
         if (rewinder.rewinding) rewinder.cancelRewind()
         pause()
@@ -683,6 +853,8 @@ class VideoFeedCell(
     fun releasePlayer() {
         zoomAnimator?.cancel()
         stopTicker()
+        AndroidUtilities.cancelRunOnUIThread(hideControlsRunnable)
+        hideAlbumStrip()
         recordWatch()
         if (rewinder.rewinding) {
             rewinder.cancelRewind()
@@ -721,6 +893,16 @@ class VideoFeedCell(
         val s = total % 60
         return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
         else String.format(Locale.US, "%d:%02d", m, s)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val lp = albumStrip.layoutParams as? FrameLayout.LayoutParams ?: return
+        val want = height - bottomBar.top
+        if (lp.bottomMargin != want) {
+            lp.bottomMargin = want
+            albumStrip.layoutParams = lp
+        }
     }
 
     override fun onDetachedFromWindow() {

@@ -305,6 +305,14 @@ class VideoFeedActivity : BaseFragment(), VideoFeedEngine.Listener, Notification
             engine?.recordEvent(message, "show")
         }
 
+        override fun onSwitchTo(message: MessageObject) {
+            val eng = engine ?: return
+            val pos = eng.jumpTo(message, currentPosition + 1)
+            if (pos != currentPosition) {
+                listView?.smoothScrollToPosition(pos)
+            }
+        }
+
         override fun onPlaybackState(active: Boolean) {}
 
         override fun isMuted(): Boolean = muted

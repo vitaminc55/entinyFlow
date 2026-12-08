@@ -200,7 +200,7 @@ everything entinyGram has or had: features, then every patch. most things are to
 | FE129 | legacy round-video recorder | removed | old camera engine for video messages; removed by Telegram 13.4.0 (2026-12-01) |
 | FE130 | download queue | removed | large files one at a time; caused download problems (2026-11-15) |
 | FE131 | keep downloads in background | removed | caused download problems (2026-11-15) |
-| FE177 | entinyFlow video feed | active | douyin-style fullscreen vertical feed of videos from all your chats, shuffled in random or algorithmic order with selectable group/channel sources and duration, orientation and file size filters, opened from the chats overflow menu |
+| FE177 | entinyFlow video feed | active | douyin-style fullscreen vertical feed of videos from all your chats, shuffled in random or algorithmic order with selectable group/channel sources and duration, orientation and file size filters, opened from the chats overflow menu; grouped videos show a stock-style thumbnail strip for one-tap switching, player chrome auto-hides like the media viewer |
 
 ### chat list & folders
 

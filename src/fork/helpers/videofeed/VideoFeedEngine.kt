@@ -310,6 +310,31 @@ class VideoFeedEngine private constructor(val currentAccount: Int) : Notificatio
 
     fun itemAt(index: Int): MessageObject? = feed.getOrNull(index)
 
+    fun indexOf(dialogId: Long, msgId: Int): Int =
+        feed.indexOfFirst { it.getDialogId() == dialogId && it.id == msgId }
+
+    // explicit user jump (album strip tap): bypasses accepts() filters and relocates the item next to the current page instead of scrolling to its old position
+    fun jumpTo(mo: MessageObject, insertPos: Int): Int {
+        val dialogId = mo.getDialogId()
+        val msgId = mo.id
+        val key = feedKey(dialogId, msgId)
+        val old = indexOf(dialogId, msgId)
+        if (old >= 0) {
+            if (old == insertPos || old == insertPos - 1) return old
+            val removed = feed.removeAt(old)
+            val pos = (if (old < insertPos) insertPos - 1 else insertPos).coerceIn(0, feed.size)
+            feed.add(pos, removed)
+            listener?.onFeedUpdated(false)
+            return pos
+        }
+        pool.remove(key)
+        val pos = insertPos.coerceIn(0, feed.size)
+        feed.add(pos, mo)
+        inFeed.add(key)
+        listener?.onFeedUpdated(false)
+        return pos
+    }
+
     fun currentMessage(): MessageObject? = feed.firstOrNull()
 
     // drops consumed head items; returns how many were removed (for adapter range removal)
